@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #121212;
+  color: #f4f4f4;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background-color: #242424;
+  color: #f4f4f4;
+}
