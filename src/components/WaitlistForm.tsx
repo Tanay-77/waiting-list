@@ -152,10 +152,10 @@ export function WaitlistForm({ initialCount = 0 }: WaitlistFormProps) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="Enter your email..."
-          className="h-11 min-w-0 flex-1 rounded-lg border border-[#282828] bg-[#181818] px-3.5 text-sm text-[#f4f4f4] placeholder:text-[#8e8e8e] transition-colors hover:border-[#3e3e44] focus-visible:border-[#3e3e44] focus-visible:bg-[#242424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f4f4f4]/25"
+          className="h-11 w-full shrink-0 rounded-lg border border-[#282828] bg-[#181818] px-3.5 text-sm text-[#f4f4f4] placeholder:text-[#8e8e8e] transition-colors hover:border-[#3e3e44] focus-visible:border-[#3e3e44] focus-visible:bg-[#242424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f4f4f4]/25 sm:w-auto sm:min-w-0 sm:flex-1"
         />
 
-        <div className="relative sm:w-48">
+        <div className="relative w-full sm:w-48">
           <label htmlFor="waitlist-editor" className="sr-only">
             How do you edit?
           </label>
@@ -184,7 +184,7 @@ export function WaitlistForm({ initialCount = 0 }: WaitlistFormProps) {
         <button
           type="submit"
           disabled={status === "submitting"}
-          className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#ffffff] px-5 text-sm font-medium text-[#121212] transition-colors hover:bg-[#e2e2e2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffffff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#121212] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-11 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#ffffff] px-5 text-sm font-medium text-[#121212] transition-colors hover:bg-[#e2e2e2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffffff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#121212] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
           {status === "submitting" ? (
             <>

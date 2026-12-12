@@ -105,7 +105,7 @@ export default async function HomePage() {
 
   return (
     <div className="min-h-screen bg-[#121212] text-[#f4f4f4]">
-      <div className="mx-auto flex max-w-4xl flex-col px-6">
+      <div className="mx-auto flex max-w-4xl flex-col px-4 sm:px-6">
         {/* 1. Minimal Top Navbar */}
         <header className="flex h-16 items-center justify-between border-b border-[#282828]/70">
           <a
@@ -132,10 +132,10 @@ export default async function HomePage() {
           </nav>
         </header>
 
-        <main className="flex flex-col gap-20 py-16 sm:gap-24 sm:py-24">
+        <main className="flex flex-col gap-14 py-12 sm:gap-24 sm:py-24">
           {/* 2. Hero Section + Email Waitlist Input */}
           <section aria-labelledby="hero-heading" className="flex flex-col items-start">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#282828] bg-[#181818] px-3 py-1 text-xs text-[#8e8e8e]">
+            <div className="mb-6 inline-flex max-w-full items-center gap-2 rounded-full border border-[#282828] bg-[#181818] px-3 py-1 text-[11px] text-[#8e8e8e] sm:text-xs">
               <span
                 className="h-1.5 w-1.5 rounded-full bg-[#4b9b74]"
                 aria-hidden="true"
