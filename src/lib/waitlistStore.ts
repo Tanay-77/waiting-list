@@ -9,7 +9,7 @@ const REDIS_KEY = "video_vc:waitlist:emails";
 const LOCAL_FILE = path.join(process.cwd(), ".waitlist-signups.json");
 const TMP_FILE = path.join(os.tmpdir(), "video-vc-waitlist-signups.json");
 
-// shortcut: in-memory fallback only lasts for the lifetime of a warm serverless instance; configure Upstash/KV Redis for permanent cross-instance persistence.
+// shortcut: in-memory fallback only lasts for the lifetime of a warm serverless instance; configure GOOGLE_SHEET_WEBHOOK_URL or Redis for permanent persistence.
 const globalStore = globalThis as typeof globalThis & {
   __videoVcWaitlistEmails?: Set<string>;
 };
@@ -19,6 +19,10 @@ function getMemoryEmails(): Set<string> {
     globalStore.__videoVcWaitlistEmails = new Set<string>();
   }
   return globalStore.__videoVcWaitlistEmails;
+}
+
+function getGoogleSheetUrl(): string | null {
+  return process.env.GOOGLE_SHEET_WEBHOOK_URL?.trim() || null;
 }
 
 function getRedisConfig() {
@@ -68,6 +72,25 @@ async function writeFallbackEmails(set: Set<string>): Promise<void> {
 }
 
 export async function getWaitlistCount(): Promise<number> {
+  const sheetUrl = getGoogleSheetUrl();
+  if (sheetUrl) {
+    try {
+      const res = await fetch(sheetUrl, {
+        redirect: "follow",
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { count?: number };
+        if (typeof data.count === "number") {
+          return WAITLIST_BASE_COUNT + data.count;
+        }
+      }
+    } catch {
+      // Fall back to base count if Google Apps Script is temporarily unreachable.
+    }
+    return WAITLIST_BASE_COUNT;
+  }
+
   const redis = getRedisConfig();
   if (redis) {
     try {
@@ -91,11 +114,41 @@ export async function getWaitlistCount(): Promise<number> {
 }
 
 export async function addWaitlistSignup(
-  email: string
+  email: string,
+  editor = "Not specified"
 ): Promise<{ added: boolean; count: number }> {
   const normalized = email.trim().toLowerCase();
-  const redis = getRedisConfig();
 
+  const sheetUrl = getGoogleSheetUrl();
+  if (sheetUrl) {
+    const res = await fetch(sheetUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: normalized, editor }),
+      redirect: "follow",
+      cache: "no-store",
+    });
+
+    if (!res.ok) {
+      throw new Error(`Google Sheet webhook failed with status ${res.status}`);
+    }
+
+    const data = (await res.json()) as {
+      ok?: boolean;
+      added?: boolean;
+      count?: number;
+    };
+    if (!data.ok || typeof data.count !== "number") {
+      throw new Error("Invalid response from Google Sheet webhook");
+    }
+
+    return {
+      added: Boolean(data.added),
+      count: WAITLIST_BASE_COUNT + data.count,
+    };
+  }
+
+  const redis = getRedisConfig();
   if (redis) {
     try {
       const res = await fetch(`${redis.url}/pipeline`, {
