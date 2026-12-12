@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 // Starting offset shown before live signups are added (set to 0 to count strictly from 0).
@@ -6,31 +7,72 @@ export const WAITLIST_BASE_COUNT = 28;
 
 const REDIS_KEY = "video_vc:waitlist:emails";
 const LOCAL_FILE = path.join(process.cwd(), ".waitlist-signups.json");
+const TMP_FILE = path.join(os.tmpdir(), "video-vc-waitlist-signups.json");
 
-function getUpstashConfig() {
-  const url = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, "");
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+// shortcut: in-memory fallback only lasts for the lifetime of a warm serverless instance; configure Upstash/KV Redis for permanent cross-instance persistence.
+const globalStore = globalThis as typeof globalThis & {
+  __videoVcWaitlistEmails?: Set<string>;
+};
+
+function getMemoryEmails(): Set<string> {
+  if (!globalStore.__videoVcWaitlistEmails) {
+    globalStore.__videoVcWaitlistEmails = new Set<string>();
+  }
+  return globalStore.__videoVcWaitlistEmails;
+}
+
+function getRedisConfig() {
+  const url = (
+    process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL
+  )
+    ?.trim()
+    .replace(/\/+$/, "");
+  const token = (
+    process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN
+  )?.trim();
   return url && token ? { url, token } : null;
 }
 
-async function readLocalEmails(): Promise<string[]> {
+async function readJsonEmails(filePath: string): Promise<string[] | null> {
   try {
-    const raw = await fs.readFile(LOCAL_FILE, "utf8");
+    const raw = await fs.readFile(filePath, "utf8");
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed)
       ? parsed.filter((item): item is string => typeof item === "string")
       : [];
   } catch {
-    return [];
+    return null;
+  }
+}
+
+async function readFallbackEmails(): Promise<Set<string>> {
+  const local = await readJsonEmails(LOCAL_FILE);
+  if (local) return new Set(local.map((e) => e.toLowerCase()));
+
+  const tmp = await readJsonEmails(TMP_FILE);
+  if (tmp) return new Set(tmp.map((e) => e.toLowerCase()));
+
+  return getMemoryEmails();
+}
+
+async function writeFallbackEmails(set: Set<string>): Promise<void> {
+  const payload = JSON.stringify([...set], null, 2);
+  for (const target of [LOCAL_FILE, TMP_FILE]) {
+    try {
+      await fs.writeFile(target, payload, "utf8");
+      return;
+    } catch {
+      // Read-only filesystem (e.g. serverless cwd); try next target.
+    }
   }
 }
 
 export async function getWaitlistCount(): Promise<number> {
-  const upstash = getUpstashConfig();
-  if (upstash) {
+  const redis = getRedisConfig();
+  if (redis) {
     try {
-      const res = await fetch(`${upstash.url}/scard/${REDIS_KEY}`, {
-        headers: { Authorization: `Bearer ${upstash.token}` },
+      const res = await fetch(`${redis.url}/scard/${REDIS_KEY}`, {
+        headers: { Authorization: `Bearer ${redis.token}` },
         cache: "no-store",
       });
       if (res.ok) {
@@ -40,53 +82,56 @@ export async function getWaitlistCount(): Promise<number> {
         }
       }
     } catch {
-      // Fall back to base count if Upstash is temporarily unreachable.
+      // Fall back to base/fallback count if Redis is temporarily unreachable.
     }
-    return WAITLIST_BASE_COUNT;
   }
 
-  // shortcut: local JSON file only persists on a single Node host; set UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN for serverless deployments.
-  const emails = await readLocalEmails();
-  return WAITLIST_BASE_COUNT + emails.length;
+  const emails = await readFallbackEmails();
+  return WAITLIST_BASE_COUNT + emails.size;
 }
 
 export async function addWaitlistSignup(
   email: string
 ): Promise<{ added: boolean; count: number }> {
   const normalized = email.trim().toLowerCase();
-  const upstash = getUpstashConfig();
+  const redis = getRedisConfig();
 
-  if (upstash) {
-    const res = await fetch(`${upstash.url}/pipeline`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${upstash.token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify([
-        ["SADD", REDIS_KEY, normalized],
-        ["SCARD", REDIS_KEY],
-      ]),
-      cache: "no-store",
-    });
+  if (redis) {
+    try {
+      const res = await fetch(`${redis.url}/pipeline`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${redis.token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify([
+          ["SADD", REDIS_KEY, normalized],
+          ["SCARD", REDIS_KEY],
+        ]),
+        cache: "no-store",
+      });
 
-    if (!res.ok) {
-      throw new Error("Failed to persist signup");
+      if (res.ok) {
+        const data = (await res.json()) as Array<{ result?: number }>;
+        const added = data[0]?.result === 1;
+        const storedCount =
+          typeof data[1]?.result === "number" ? data[1].result : 0;
+        return { added, count: WAITLIST_BASE_COUNT + storedCount };
+      }
+      console.error(`Waitlist Redis pipeline failed with status ${res.status}`);
+    } catch (error) {
+      console.error("Waitlist Redis error:", error);
     }
-
-    const data = (await res.json()) as Array<{ result?: number }>;
-    const added = data[0]?.result === 1;
-    const storedCount = typeof data[1]?.result === "number" ? data[1].result : 0;
-    return { added, count: WAITLIST_BASE_COUNT + storedCount };
   }
 
-  // shortcut: local JSON file only persists on a single Node host; set UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN for serverless deployments.
-  const existing = await readLocalEmails();
-  const set = new Set(existing.map((item) => item.toLowerCase()));
-  const added = !set.has(normalized);
+  const set = await readFallbackEmails();
+  const mem = getMemoryEmails();
+  for (const item of set) mem.add(item);
+
+  const added = !mem.has(normalized);
   if (added) {
-    set.add(normalized);
-    await fs.writeFile(LOCAL_FILE, JSON.stringify([...set], null, 2), "utf8");
+    mem.add(normalized);
+    await writeFallbackEmails(mem);
   }
-  return { added, count: WAITLIST_BASE_COUNT + set.size };
+  return { added, count: WAITLIST_BASE_COUNT + mem.size };
 }

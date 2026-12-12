@@ -64,7 +64,8 @@ export async function POST(request: Request) {
   try {
     const { count } = await addWaitlistSignup(email);
     return NextResponse.json({ ok: true, count });
-  } catch {
+  } catch (error) {
+    console.error("Waitlist signup storage error:", error);
     return NextResponse.json(
       { error: "Could not save signup. Please try again." },
       { status: 500 }

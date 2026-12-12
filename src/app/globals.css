@@ -15,3 +15,11 @@ body {
   background-color: #242424;
   color: #f4f4f4;
 }
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #181818 inset;
+  -webkit-text-fill-color: #f4f4f4;
+  caret-color: #f4f4f4;
+}
