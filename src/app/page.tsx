@@ -51,6 +51,19 @@ const COMING_NEXT_ITEMS = [
   "Visual branch tree with 1-click rollback to any past snapshot",
 ];
 
+const REDDIT_QUOTES = [
+  {
+    quote:
+      "Ripple delete sometimes messes up stuff outside of the current view so far back it's impractical to undo all the way back... A branching project model could make that easier.",
+    attribution: "— DaVinci Resolve editor on Reddit",
+  },
+  {
+    quote:
+      "This seems like a great project! I'll be sure to sign up and test it out.",
+    attribution: "— Video editor on Reddit",
+  },
+];
+
 function TimelineLogoMark() {
   return (
     <svg
@@ -181,6 +194,84 @@ export default async function HomePage() {
               Early private browser prototype shown syncing locally across two browser tabs using real clips.
             </p>
             <DemoVideo videoId={YOUTUBE_VIDEO_ID} />
+          </section>
+
+          {/* Minimal Reddit Social Proof Quotes */}
+          <section aria-labelledby="reddit-quotes-heading">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2
+                id="reddit-quotes-heading"
+                className="text-sm font-medium text-[#8e8e8e]"
+              >
+                From the Reddit thread
+              </h2>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#282828] bg-[#181818] px-2.5 py-1 text-xs text-[#8e8e8e]">
+                <span className="font-mono font-semibold text-[#f4f4f4] tabular-nums">
+                  300+
+                </span>
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  className="shrink-0"
+                >
+                  <path
+                    d="M12 3.5L4 12.8h4.5v7.2h7v-7.2H20L12 3.5z"
+                    fill="#FF4500"
+                    stroke="#FF4500"
+                    strokeWidth="1.2"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span>on</span>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  className="shrink-0"
+                >
+                  <circle cx="12" cy="12" r="12" fill="#FF4500" />
+                  <circle cx="5.7" cy="12.1" r="1.6" fill="#FFFFFF" />
+                  <circle cx="18.3" cy="12.1" r="1.6" fill="#FFFFFF" />
+                  <ellipse cx="12" cy="14.1" rx="6.3" ry="4.5" fill="#FFFFFF" />
+                  <path
+                    d="M12 9.6 L13.4 4.8 L17.1 5.6"
+                    stroke="#FFFFFF"
+                    strokeWidth="1.25"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    fill="none"
+                  />
+                  <circle cx="18.2" cy="5.9" r="1.35" fill="#FFFFFF" />
+                  <circle cx="9.6" cy="13.4" r="1.1" fill="#FF4500" />
+                  <circle cx="14.4" cy="13.4" r="1.1" fill="#FF4500" />
+                  <path
+                    d="M9.4 16.1 C10.4 17.1 13.6 17.1 14.6 16.1"
+                    stroke="#FF4500"
+                    strokeWidth="1.15"
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                </svg>
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {REDDIT_QUOTES.map((item) => (
+                <figure
+                  key={item.attribution}
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-[#282828] bg-[#181818] p-4"
+                >
+                  <blockquote className="text-[13px] leading-relaxed text-[#d4d4d8]">
+                    &ldquo;{item.quote}&rdquo;
+                  </blockquote>
+                  <figcaption className="text-[11px] text-[#8e8e8e]">
+                    {item.attribution}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
           </section>
 
           {/* 4. What's Live Today vs. What's Coming Next */}
